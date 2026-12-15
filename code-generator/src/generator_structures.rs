@@ -10,7 +10,7 @@
 
 mod constant_handler;
 
-pub use constant_handler::{Constant, ConstantList, ConstantBracket};
+pub use constant_handler::{Constant, ConstantBracket, ConstantList};
 
 /// This macro will generate an enum which implements `GeneratedEnum`.
 /// It will also implement `TryFrom<&str>`.

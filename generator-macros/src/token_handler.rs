@@ -7,7 +7,7 @@
 //! One benefit of doing things this way is that I can also directly use any modifications to the
 //! AST I made in the token tree.
 
-use crate::tokens::{self, TokenStream, TokenTree, Group, Ident, Delimiter, Literal};
+use crate::tokens::{self, Delimiter, Group, Ident, Literal, TokenStream, TokenTree};
 use std::iter::Peekable;
 
 pub struct Items {
@@ -32,6 +32,7 @@ impl Iterator for Items {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub enum Item {
     Enum(Enum),
     XmlEnum(XmlEnum),
@@ -53,6 +54,7 @@ impl Item {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub struct Enum {
     attributes: Vec<Group>,
     name: Ident,
@@ -69,7 +71,7 @@ impl Enum {
 pub struct EnumElement {
     attributes: Vec<Group>,
     name: Ident,
-    element_type: Option<TokenStream>
+    element_type: Option<TokenStream>,
 }
 
 #[derive(Debug)]
@@ -84,7 +86,6 @@ impl XmlEnum {
         &self.attributes
     }
 }
-
 
 #[derive(Debug)]
 pub struct XmlEnumElement {
@@ -105,7 +106,6 @@ impl Struct {
         &self.attributes
     }
 }
-
 
 #[derive(Debug)]
 pub struct StructElement {
@@ -159,24 +159,20 @@ impl ImplBlock {
     }
 }
 
-
 type PeekableTokenStream = Peekable<tokens::IntoIter>;
 
 impl Items {
-
     pub fn tokenise_item(&mut self, attributes: Vec<Group>) -> Option<Item> {
         match self.tokens.next()? {
-            TokenTree::Ident(ident) => {
-                match ident.to_string().as_str() {
-                    "enum" => Some(Item::Enum(self.tokenise_enum(attributes))),
-                    "xml" => Some(Item::XmlEnum(self.tokenise_xml_enum(attributes))),
-                    "struct" => Some(Item::Struct(self.tokenise_struct(attributes))),
-                    "data" => Some(Item::DataStruct(self.tokenise_data_struct())),
-                    "impl" => Some(Item::ImplBlock(self.tokenise_impl_block(attributes))),
-                    other => panic!("Unexpected root level identifier found: {}", other),
-                }
-            }
-            other => panic!("Unexpected token tree found: {}", other.to_string())
+            TokenTree::Ident(ident) => match ident.to_string().as_str() {
+                "enum" => Some(Item::Enum(self.tokenise_enum(attributes))),
+                "xml" => Some(Item::XmlEnum(self.tokenise_xml_enum(attributes))),
+                "struct" => Some(Item::Struct(self.tokenise_struct(attributes))),
+                "data" => Some(Item::DataStruct(self.tokenise_data_struct())),
+                "impl" => Some(Item::ImplBlock(self.tokenise_impl_block(attributes))),
+                other => panic!("Unexpected root level identifier found: {}", other),
+            },
+            other => panic!("Unexpected token tree found: {}", other.to_string()),
         }
     }
 
@@ -194,15 +190,16 @@ impl Items {
                     assert_eq!(
                         group.delimiter(),
                         Delimiter::Parenthesis,
-                        "Invalid end of enum element, found \"{}\"", group
+                        "Invalid end of enum element, found \"{}\"",
+                        group
                     );
                     match inner_tokens.next() {
-                        None => {},
-                        Some(TokenTree::Punct(p)) if p == ',' => {},
+                        None => {}
+                        Some(TokenTree::Punct(p)) if p == ',' => {}
                         Some(other) => panic!("Invalid end of enum element, found \"{}\"", other),
                     }
                     Some(group.stream())
-                },
+                }
                 Some(other) => panic!("Invalid end of enum element, found \"{}\"", other),
             };
             elements.push(EnumElement {
@@ -232,15 +229,14 @@ impl Items {
                 Some(TokenTree::Punct(p)) if p == ':' => {
                     let xml_name = get_literal(&mut inner_tokens);
                     match inner_tokens.next() {
-                        None => {},
-                        Some(TokenTree::Punct(p)) if p == ',' => {},
-                        Some(other) => panic!(
-                            "Invalid end of xml enum element, found \"{}\"",
-                            other,
-                        ),
+                        None => {}
+                        Some(TokenTree::Punct(p)) if p == ',' => {}
+                        Some(other) => {
+                            panic!("Invalid end of xml enum element, found \"{}\"", other,)
+                        }
                     }
                     Some(xml_name)
-                },
+                }
                 Some(other) => panic!("Invalid end of xml enum element, found \"{}\"", other),
             };
             elements.push(XmlEnumElement {
@@ -280,8 +276,10 @@ impl Items {
         let mut inner_tokens = expect_group(&mut self.tokens, Delimiter::Brace);
         let mut elements = Vec::new();
         while let Some(element) = get_struct_element(&mut inner_tokens) {
-            elements.push(DataStructElement::try_from(element)
-                .expect("Data struct elements cannot have visibility"));
+            elements.push(
+                DataStructElement::try_from(element)
+                    .expect("Data struct elements cannot have visibility"),
+            );
         }
         DataStruct {
             name,
@@ -304,33 +302,34 @@ impl Items {
 
 fn get_struct_element(tokens: &mut PeekableTokenStream) -> Option<StructElement> {
     if tokens.peek().is_none() {
-        return None
+        return None;
     }
     let element_attributes = get_attributes(tokens);
     let possible_visibility = get_ident(tokens);
     let (visibility, element_name) = match possible_visibility.to_string().as_str() {
-        "pub" => {
-            match tokens.next() {
-                Some(TokenTree::Group(group)) => (
-                    vec![
-                        TokenTree::Ident(possible_visibility),
-                        TokenTree::Group(group),
-                    ].into_iter().collect(),
-                    get_ident(tokens),
-                ),
-                Some(TokenTree::Ident(ident)) => (
-                    TokenStream::from(TokenTree::Ident(possible_visibility)), ident
-                ),
-                Some(other) => panic!("Unexpected token found in struct: {}", other),
-                None => panic!("Unexpected end of stream"),
-            }
+        "pub" => match tokens.next() {
+            Some(TokenTree::Group(group)) => (
+                vec![
+                    TokenTree::Ident(possible_visibility),
+                    TokenTree::Group(group),
+                ]
+                .into_iter()
+                .collect(),
+                get_ident(tokens),
+            ),
+            Some(TokenTree::Ident(ident)) => (
+                TokenStream::from(TokenTree::Ident(possible_visibility)),
+                ident,
+            ),
+            Some(other) => panic!("Unexpected token found in struct: {}", other),
+            None => panic!("Unexpected end of stream"),
         },
         _ => (TokenStream::new(), possible_visibility),
     };
     let element_type = expect_group(tokens, Delimiter::Parenthesis).collect();
     match tokens.next() {
-        None => {},
-        Some(TokenTree::Punct(p)) if p == ',' => {},
+        None => {}
+        Some(TokenTree::Punct(p)) if p == ',' => {}
         Some(other) => panic!("Invalid end of struct element, found \"{}\"", other),
     }
     Some(StructElement {
@@ -345,17 +344,15 @@ fn get_attributes(tokens: &mut PeekableTokenStream) -> Vec<Group> {
     let mut attributes = Vec::new();
     loop {
         match tokens.peek() {
-            Some(TokenTree::Punct(punct)) => {
-                match punct.as_char() {
-                    '#' => {
-                        tokens.next();
-                        let Some(TokenTree::Group(group)) = tokens.next() else {
-                            panic!("# character found without a following attribute");
-                        };
-                        attributes.push(group);
-                    },
-                    _ => return attributes,
+            Some(TokenTree::Punct(punct)) => match punct.as_char() {
+                '#' => {
+                    tokens.next();
+                    let Some(TokenTree::Group(group)) = tokens.next() else {
+                        panic!("# character found without a following attribute");
+                    };
+                    attributes.push(group);
                 }
+                _ => return attributes,
             },
             _ => return attributes,
         }
@@ -426,6 +423,29 @@ fn expect_punct(tokens: &mut PeekableTokenStream, punct: char) {
 }
 
 #[cfg(test)]
-mod tests {
+impl PartialEq for Group {
+    fn eq(&self, other: &Self) -> bool {
+        self.delimiter() == other.delimiter() && self.stream() == other.stream()
+    }
+}
+
+
+
+#[cfg(test)]
+pub mod tests {
     use super::*;
+    use crate::tokens::tests::assert_token_stream_equality;
+    use std::str::FromStr;
+
+    #[test]
+    fn test_tokenising_enum() {
+        let test = Items::new(TokenStream::from_str("\
+            #[derive(TestAttribute1, TestAttribute2)]\
+            enum Test {\
+                element1,
+                element2(type),
+            }\
+        ").unwrap());
+    }
+
 }

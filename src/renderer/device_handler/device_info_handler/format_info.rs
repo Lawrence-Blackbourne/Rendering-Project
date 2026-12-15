@@ -423,9 +423,9 @@ pub struct ImageFormatComponentDataType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageFormatComponentDataTypeSize {
     /// The data for the component is stored directly in the given number of bits.
-    Bits (u32),
+    Bits(u32),
     /// The data is stored using the given compression scheme.
-    Compressed (ImageFormatComponentCompressionScheme),
+    Compressed(ImageFormatComponentCompressionScheme),
 }
 
 /// The compression scheme used to store the image channel data.
@@ -671,8 +671,12 @@ impl ImageFormat {
             ImageFormat::R10X6UnormPack16 => ImageFormatClass::Bit16,
             ImageFormat::R10X6G10X6UnormPack32 => ImageFormatClass::Bit32,
             ImageFormat::R10X6G10X6B10X6A10X6UnormPack16 => ImageFormatClass::Bit64R10G10B10A10,
-            ImageFormat::G10X6B10X6G10X6R10X6Chroma422UnormPack16 => ImageFormatClass::Bit64G10B10G10R10,
-            ImageFormat::B10X6G10X6R10X6G10X6Chroma422UnormPack16 => ImageFormatClass::Bit64B10G10R10G10,
+            ImageFormat::G10X6B10X6G10X6R10X6Chroma422UnormPack16 => {
+                ImageFormatClass::Bit64G10B10G10R10
+            }
+            ImageFormat::B10X6G10X6R10X6G10X6Chroma422UnormPack16 => {
+                ImageFormatClass::Bit64B10G10R10G10
+            }
             ImageFormat::G10X6_B10X6_R10X6Chroma420UnormPack16 => ImageFormatClass::B10P3_420,
             ImageFormat::G10X6_B10X6R10X6Chroma420UnormPack16 => ImageFormatClass::B10P2_420,
             ImageFormat::G10X6_B10X6_R10X6Chroma422UnormPack16 => ImageFormatClass::B10P3_422,
@@ -681,8 +685,12 @@ impl ImageFormat {
             ImageFormat::R12X4UnormPack16 => ImageFormatClass::Bit16,
             ImageFormat::R12X4G12X4UnormPack16 => ImageFormatClass::Bit32,
             ImageFormat::R12X4G12X4B12X4A12X4UnormPack16 => ImageFormatClass::Bit64R12G12B12A12,
-            ImageFormat::G12X4B12X4G12X4R12X4Chroma422UnormPack16 => ImageFormatClass::Bit64G12B12G12R12,
-            ImageFormat::B12X4G12X4R12X4G12X4Chroma422UnormPack16 => ImageFormatClass::Bit64B12G12R12G12,
+            ImageFormat::G12X4B12X4G12X4R12X4Chroma422UnormPack16 => {
+                ImageFormatClass::Bit64G12B12G12R12
+            }
+            ImageFormat::B12X4G12X4R12X4G12X4Chroma422UnormPack16 => {
+                ImageFormatClass::Bit64B12G12R12G12
+            }
             ImageFormat::G12X4_B12X4_R12X4Chroma420UnormPack16 => ImageFormatClass::B12P3_420,
             ImageFormat::G12X4_B12X4R12X4Chroma420UnormPack16 => ImageFormatClass::B12P2_420,
             ImageFormat::G12X4_B12X4_R12X4Chroma422UnormPack16 => ImageFormatClass::B12P3_422,
@@ -745,7 +753,7 @@ impl ImageFormat {
             ImageFormat::G16_B16R16Chroma444Unorm => ImageFormatClass::B16P2_444,
         }
     }
-    
+
     fn num_bytes(&self) -> u32 {
         match self {
             ImageFormat::A8Unorm => 1,
@@ -1007,7 +1015,7 @@ impl ImageFormat {
             ImageFormat::G16_B16R16Chroma444Unorm => 6,
         }
     }
-    
+
     fn texels_per_block(&self) -> u32 {
         match self {
             ImageFormat::A8Unorm => 1,
@@ -1269,7 +1277,7 @@ impl ImageFormat {
             ImageFormat::G16_B16R16Chroma444Unorm => 1,
         }
     }
-    
+
     fn block_extent(&self) -> (u32, u32, u32) {
         match self {
             ImageFormat::A8Unorm => (1, 1, 1),
@@ -1531,7 +1539,7 @@ impl ImageFormat {
             ImageFormat::G16_B16R16Chroma444Unorm => (1, 1, 1),
         }
     }
-    
+
     fn packed(&self) -> Option<u32> {
         match self {
             ImageFormat::A8Unorm => None,
@@ -1793,7 +1801,7 @@ impl ImageFormat {
             ImageFormat::G16_B16R16Chroma444Unorm => None,
         }
     }
-    
+
     fn planes(&self) -> Vec<ImageFormatPlane> {
         match self {
             ImageFormat::A8Unorm => vec![
@@ -8520,20 +8528,31 @@ impl ImageFormat {
 ],
         }
     }
-    }
+}
 
 impl ImageFormatPlane {
-    pub fn scale_divisors(&self) -> ImageFormatScaleDivisors
-    {self.scale_divisors} pub fn compatible_single_plane_format(&self) ->
-    ImageFormat { self.compatible_single_plane_format }
+    pub fn scale_divisors(&self) -> ImageFormatScaleDivisors {
+        self.scale_divisors
+    }
+    pub fn compatible_single_plane_format(&self) -> ImageFormat {
+        self.compatible_single_plane_format
+    }
 }
 
 impl ImageFormatComponent {
-    pub fn channel_type(&self) -> ImageFormatChannel {self.channel} pub fn
-    data_type(&self) -> ImageFormatComponentDataType {self.data_type}
+    pub fn channel_type(&self) -> ImageFormatChannel {
+        self.channel
+    }
+    pub fn data_type(&self) -> ImageFormatComponentDataType {
+        self.data_type
+    }
 }
 
 impl ImageFormatComponentDataType {
-    pub fn size(&self) -> ImageFormatComponentDataTypeSize {self.size} pub fn
-    format(&self) -> ImageFormatComponentDataTypeFormat {self.format}
+    pub fn size(&self) -> ImageFormatComponentDataTypeSize {
+        self.size
+    }
+    pub fn format(&self) -> ImageFormatComponentDataTypeFormat {
+        self.format
+    }
 }

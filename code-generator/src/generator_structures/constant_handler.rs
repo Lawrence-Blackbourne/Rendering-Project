@@ -48,7 +48,7 @@ impl<T: ToConstant> ToConstant for Option<T> {
             Some(value) => Constant::List(ConstantList {
                 name: Some(String::from("Some")),
                 bracket: ConstantBracket::Parenthesis,
-                items: vec![value.to_constant()]
+                items: vec![value.to_constant()],
             }),
             None => Constant::Value(String::from("None")),
         }
@@ -60,9 +60,10 @@ impl<T: ToConstant> ToConstant for Vec<T> {
         Constant::List(ConstantList {
             name: Some(String::from("vec!")),
             bracket: ConstantBracket::SquareBrackets,
-            items: self.into_iter()
+            items: self
+                .into_iter()
                 .map(|item| item.to_constant())
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>(),
         })
     }
 }
