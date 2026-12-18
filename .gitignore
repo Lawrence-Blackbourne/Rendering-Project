@@ -2,3 +2,5 @@
 Cargo.lock
 .idea/
 profile.json.gz
+mutants.out
+mutants.out.old

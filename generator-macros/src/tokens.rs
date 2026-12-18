@@ -1,7 +1,6 @@
 #[cfg(not(test))]
 pub use proc_macro::{
     Delimiter,
-    Group,
     Ident,
     Literal,
     TokenStream,
@@ -15,7 +14,7 @@ mod implementation {
     use std::iter::Peekable;
     use std::str::{Chars, FromStr};
 
-    #[derive(Debug, Clone, Default)]
+    #[derive(Debug, Clone, Default, PartialEq)]
     pub struct TokenStream {
         items: Vec<TokenTree>,
     }
@@ -90,7 +89,7 @@ mod implementation {
     /// Doc comments are not supported.
     ///
     /// Literals supported:
-    /// String (Without support for escaping strings).
+    /// String.
     /// Positive base 10 integers with no suffix.
     impl FromStr for TokenStream {
         type Err = LexError;
@@ -130,7 +129,7 @@ mod implementation {
                             });
                         }
                         return Err(LexError::new(&format!(
-                            "Found closing delimiter {:?} but {:?} expected",
+                            "found closing delimiter {:?} but {:?} expected",
                             new_delimiter, delimiter,
                         )));
                     }
@@ -144,7 +143,7 @@ mod implementation {
                                     buffer.push(next);
                                 }
                                 None => {
-                                    return Err(LexError::new("Expected closing quotation mark"));
+                                    return Err(LexError::new("expected closing quotation mark"));
                                 }
                             }
                         }
@@ -180,7 +179,7 @@ mod implementation {
                             });
                         }
                         return Err(LexError::new(&format!(
-                            "Expected closing delimiter {:?} but reached end of stream",
+                            "expected closing delimiter {:?} but reached end of stream",
                             delimiter,
                         )));
                     }
@@ -189,7 +188,7 @@ mod implementation {
         }
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq)]
     pub enum TokenTree {
         Group(Group),
         Ident(Ident),
@@ -208,7 +207,7 @@ mod implementation {
         }
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq)]
     pub struct Group {
         delimiter: Delimiter,
         stream: TokenStream,
@@ -239,7 +238,7 @@ mod implementation {
         }
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq)]
     pub struct Ident {
         item: String,
     }
@@ -258,7 +257,7 @@ mod implementation {
         }
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq)]
     pub struct Punct {
         item: char,
         spacing: Spacing,
@@ -290,7 +289,7 @@ mod implementation {
         }
     }
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq)]
     pub struct Literal {
         item: String,
     }
@@ -390,6 +389,10 @@ pub mod tests {
     use std::fmt::{self, Write};
     use std::str::FromStr;
 
+    pub fn ident(string: &str) -> Ident {
+        Ident::new(string, Span::call_site())
+    }
+
     #[test]
     fn test_token_stream() {
         let stream = TokenStream::new();
@@ -407,7 +410,7 @@ pub mod tests {
     fn test_group() {
         let group = Group::new(
             Delimiter::Brace,
-            TokenStream::from(TokenTree::Ident(Ident::new("test", Span::call_site()))),
+            TokenStream::from(TokenTree::Ident(ident("test"))),
         );
         assert_eq!(group.delimiter(), Delimiter::Brace);
         assert_eq!(group.stream().to_string(), "test");
@@ -424,17 +427,17 @@ pub mod tests {
 
     #[test]
     fn test_from_str() {
-        assert_token_stream_equality(TokenStream::from_str("").unwrap(), TokenStream::new());
+        assert_eq!(TokenStream::from_str("").unwrap(), TokenStream::new());
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("Ident1 Ident2").unwrap(),
             TokenStream::from_iter(vec![
-                TokenTree::Ident(Ident::new("Ident1", Span::call_site())),
-                TokenTree::Ident(Ident::new("Ident2", Span::call_site())),
+                TokenTree::Ident(ident("Ident1")),
+                TokenTree::Ident(ident("Ident2")),
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str(". =?> !").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Punct(Punct::new('.', Spacing::Alone)),
@@ -445,15 +448,15 @@ pub mod tests {
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("!_test").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Punct(Punct::new('!', Spacing::Alone)),
-                TokenTree::Ident(Ident::new("_test", Span::call_site())),
+                TokenTree::Ident(ident("_test")),
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("!\"te_st\"").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Punct(Punct::new('!', Spacing::Alone)),
@@ -461,16 +464,16 @@ pub mod tests {
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("!42a").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Punct(Punct::new('!', Spacing::Alone)),
                 TokenTree::Literal(Literal::u32_unsuffixed(42)),
-                TokenTree::Ident(Ident::new("a", Span::call_site())),
+                TokenTree::Ident(ident("a")),
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("!()").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Punct(Punct::new('!', Spacing::Alone)),
@@ -478,7 +481,7 @@ pub mod tests {
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("(!)").unwrap(),
             TokenStream::from(TokenTree::Group(Group::new(
                 Delimiter::Parenthesis,
@@ -486,7 +489,7 @@ pub mod tests {
             ))),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("\"\" \"String\" 42").unwrap(),
             TokenStream::from_iter(vec![
                 TokenTree::Literal(Literal::string("")),
@@ -495,7 +498,7 @@ pub mod tests {
             ]),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("([{Test_}])").unwrap(),
             TokenStream::from(TokenTree::Group(Group::new(
                 Delimiter::Parenthesis,
@@ -503,13 +506,13 @@ pub mod tests {
                     Delimiter::Bracket,
                     TokenStream::from(TokenTree::Group(Group::new(
                         Delimiter::Brace,
-                        TokenStream::from(TokenTree::Ident(Ident::new("Test_", Span::call_site()))),
+                        TokenStream::from(TokenTree::Ident(ident("Test_"))),
                     ))),
                 ))),
             ))),
         );
 
-        assert_token_stream_equality(
+        assert_eq!(
             TokenStream::from_str("()").unwrap(),
             TokenStream::from(TokenTree::Group(Group::new(
                 Delimiter::Parenthesis,
@@ -521,21 +524,21 @@ pub mod tests {
             TokenStream::from_str("(")
                 .unwrap_err()
                 .to_string()
-                .starts_with("Expected closing delimiter")
+                .starts_with("expected closing delimiter")
         );
 
         assert!(
             TokenStream::from_str("(]")
                 .unwrap_err()
                 .to_string()
-                .starts_with("Found closing delimiter")
+                .starts_with("found closing delimiter")
         );
 
         assert!(
             TokenStream::from_str("}")
                 .unwrap_err()
                 .to_string()
-                .starts_with("Found closing delimiter")
+                .starts_with("found closing delimiter")
         );
 
         assert_eq!(
@@ -543,7 +546,7 @@ pub mod tests {
                 .unwrap_err()
                 .to_string()
                 .as_str(),
-            "Expected closing quotation mark"
+            "expected closing quotation mark"
         );
     }
 
@@ -571,7 +574,7 @@ pub mod tests {
         let mut failing_write_recipient = FailingWriteRecipient {
             remaining_writes: 0,
         };
-        let stream = TokenStream::from(TokenTree::Ident(Ident::new("Test", Span::call_site())));
+        let stream = TokenStream::from(TokenTree::Ident(ident("Test")));
         fmt::write(&mut failing_write_recipient, format_args!("{stream}")).unwrap_err();
 
         let mut failing_write_recipient = FailingWriteRecipient {
@@ -587,9 +590,9 @@ pub mod tests {
     #[test]
     fn test_token_tree_display() {
         // Testing ident.
-        let tree = TokenTree::Ident(Ident::new("", Span::call_site()));
+        let tree = TokenTree::Ident(ident(""));
         assert_eq!(tree.to_string(), "");
-        let tree = TokenTree::Ident(Ident::new("Hello", Span::call_site()));
+        let tree = TokenTree::Ident(ident("Hello"));
         assert_eq!(tree.to_string(), "Hello");
 
         // Testing punct.
@@ -612,7 +615,7 @@ pub mod tests {
             TokenStream::from_iter(vec![
                 TokenTree::Literal(Literal::string("Test")),
                 TokenTree::Punct(Punct::new('.', Spacing::Joint)),
-                TokenTree::Ident(Ident::new("Ident", Span::call_site())),
+                TokenTree::Ident(ident("Ident")),
             ]),
         ));
         assert_eq!(tree.to_string(), "(\"Test\" .Ident)");
@@ -622,25 +625,25 @@ pub mod tests {
     fn test_group_display() {
         let tree = TokenTree::Group(Group::new(
             Delimiter::Parenthesis,
-            TokenStream::from(TokenTree::Ident(Ident::new("Test", Span::call_site()))),
+            TokenStream::from(TokenTree::Ident(ident("Test"))),
         ));
         assert_eq!(tree.to_string(), "(Test)");
 
         let tree = TokenTree::Group(Group::new(
             Delimiter::Brace,
-            TokenStream::from(TokenTree::Ident(Ident::new("Test", Span::call_site()))),
+            TokenStream::from(TokenTree::Ident(ident("Test"))),
         ));
         assert_eq!(tree.to_string(), "{Test}");
 
         let tree = TokenTree::Group(Group::new(
             Delimiter::Bracket,
-            TokenStream::from(TokenTree::Ident(Ident::new("Test", Span::call_site()))),
+            TokenStream::from(TokenTree::Ident(ident("Test"))),
         ));
         assert_eq!(tree.to_string(), "[Test]");
 
         let tree = TokenTree::Group(Group::new(
             Delimiter::None,
-            TokenStream::from(TokenTree::Ident(Ident::new("Test", Span::call_site()))),
+            TokenStream::from(TokenTree::Ident(ident("Test"))),
         ));
         assert_eq!(tree.to_string(), "Test");
     }
@@ -658,80 +661,5 @@ pub mod tests {
                 Ok(())
             }
         }
-    }
-
-    pub fn assert_token_stream_equality(left: TokenStream, right: TokenStream) {
-        let mut right = right.into_iter();
-        for token_tree in left.into_iter() {
-            assert_token_tree_equality(token_tree, right.next().unwrap());
-        }
-        assert!(right.next().is_none());
-    }
-
-    fn assert_token_tree_equality(left: TokenTree, right: TokenTree) {
-        match &left {
-            TokenTree::Group(left_group) => {
-                if let TokenTree::Group(right_group) = right {
-                    assert_eq!(left_group.delimiter(), right_group.delimiter());
-                    assert_token_stream_equality(left_group.stream(), right_group.stream());
-                } else {
-                    panic!("Got {:?} on left and {:?} on right", left, right);
-                }
-            }
-            TokenTree::Ident(left_ident) => {
-                if let TokenTree::Ident(right_ident) = right {
-                    assert_eq!(left_ident.to_string(), right_ident.to_string());
-                } else {
-                    panic!("Got {:?} on left and {:?} on right", left, right);
-                }
-            }
-            TokenTree::Punct(left_punct) => {
-                if let TokenTree::Punct(right_punct) = right {
-                    assert_eq!(left_punct.as_char(), right_punct.as_char());
-                    assert_eq!(left_punct.spacing(), right_punct.spacing());
-                } else {
-                    panic!("Got {:?} on left and {:?} on right", left, right);
-                }
-            }
-            TokenTree::Literal(left_literal) => {
-                if let TokenTree::Literal(right_literal) = right {
-                    assert_eq!(left_literal.to_string(), right_literal.to_string());
-                } else {
-                    panic!("Got {:?} on left and {:?} on right", left, right);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn test_asserting_token_tree_equality() {
-        let cases = [
-            TokenTree::Group(Group::new(Delimiter::Parenthesis, TokenStream::new())),
-            TokenTree::Ident(Ident::new("Test", Span::call_site())),
-            TokenTree::Punct(Punct::new('a', Spacing::Alone)),
-            TokenTree::Literal(Literal::string("test")),
-        ];
-        for case in cases {
-            std::panic::catch_unwind(|| {
-                assert_token_tree_equality(
-                    case,
-                    TokenTree::Group(Group::new(
-                        Delimiter::Parenthesis,
-                        TokenStream::from(TokenTree::Punct(Punct::new('a', Spacing::Alone))),
-                    )),
-                );
-            })
-            .unwrap_err();
-        }
-        std::panic::catch_unwind(|| {
-            assert_token_tree_equality(
-                TokenTree::Group(Group::new(
-                    Delimiter::Parenthesis,
-                    TokenStream::from(TokenTree::Punct(Punct::new('a', Spacing::Alone))),
-                )),
-                TokenTree::Ident(Ident::new("Test", Span::call_site())),
-            )
-        })
-        .unwrap_err();
     }
 }
